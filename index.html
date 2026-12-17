@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>10.00초 스톱워치 챌린지</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 50%, #f8fafc 100%);
+            min-height: 100vh;
+            margin: 0;
+        }
+        .font-digital {
+            font-family: 'Inter', ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.85) translateY(-10px); opacity: 0; }
+            60% { transform: scale(1.04) translateY(0); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes alarmShake {
+            0%, 100% { transform: rotate(0deg); }
+            15% { transform: rotate(-6deg); }
+            30% { transform: rotate(6deg); }
+            45% { transform: rotate(-5deg); }
+            60% { transform: rotate(5deg); }
+            75% { transform: rotate(-2deg); }
+            90% { transform: rotate(2deg); }
+        }
+        .alarm-ringing {
+            animation: alarmShake 0.45s ease-in-out 3;
+        }
+        /* 알람시계 본체 */
+        .clock-shell {
+            position: relative;
+            width: 248px;
+            height: 248px;
+            margin: 0 auto;
+        }
+        @media (min-width: 640px) {
+            .clock-shell {
+                width: 276px;
+                height: 276px;
+            }
+        }
+        .clock-ear {
+            position: absolute;
+            top: 2px;
+            width: 58px;
+            height: 36px;
+            border-radius: 9999px 9999px 14px 14px;
+            background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+            box-shadow: 0 6px 12px rgba(225, 29, 72, 0.3);
+            z-index: 1;
+        }
+        .clock-ear-left {
+            left: 18px;
+            transform: rotate(-32deg);
+        }
+        .clock-ear-right {
+            right: 18px;
+            transform: rotate(32deg);
+        }
+        .clock-top-knob {
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 26px;
+            height: 16px;
+            border-radius: 8px 8px 4px 4px;
+            background: linear-gradient(180deg, #94a3b8 0%, #475569 100%);
+            z-index: 0;
+        }
+        .clock-foot {
+            position: absolute;
+            bottom: 2px;
+            width: 28px;
+            height: 36px;
+            border-radius: 12px;
+            background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+            z-index: 0;
+        }
+        .clock-foot-left {
+            left: 44px;
+            transform: rotate(26deg);
+        }
+        .clock-foot-right {
+            right: 44px;
+            transform: rotate(-26deg);
+        }
+        .clock-ring {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 100%;
+            border-radius: 9999px;
+            padding: 18px;
+            background: linear-gradient(145deg, #f43f5e 0%, #e11d48 55%, #be123c 100%);
+            box-shadow: 0 18px 35px rgba(225, 29, 72, 0.28), inset 0 4px 8px rgba(255, 255, 255, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .clock-hollow {
+            width: 100%;
+            height: 100%;
+            border-radius: 9999px;
+            background: #ffffff;
+            box-shadow: inset 0 8px 18px rgba(15, 23, 42, 0.14);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col items-center justify-start py-5 px-3 sm:px-6">
+
+    <!-- 전체 화면 폭죽(컨페티 & 불꽃) 캔버스 -->
+    <canvas id="fireworks-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-40"></canvas>
+
+    <!-- 성공 / 신기록 축하 배너 -->
+    <div id="celebration-banner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none">
+        <div class="bg-gradient-to-r from-amber-400 via-rose-500 to-fuchsia-500 p-1 rounded-3xl shadow-2xl animate-pop-in">
+            <div class="bg-white/95 backdrop-blur-md rounded-[22px] px-5 py-4 text-center">
+                <p id="celebration-emoji" class="text-3xl mb-1">🎆🎉🎆</p>
+                <h3 id="celebration-title" class="text-lg sm:text-xl font-black text-rose-600 tracking-tight">대단해요! 신기록 달성!</h3>
+                <p id="celebration-subtitle" class="text-xs sm:text-sm font-bold text-slate-600 mt-0.5">최고의 집중력입니다!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 상단 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+    <!-- 1. 플레이어 등록 화면 -->
+    <section id="entry-screen" class="w-full max-w-md mt-4 sm:mt-10">
+        <div class="bg-white rounded-3xl shadow-xl border border-slate-100 p-6 sm:p-8 text-center">
+            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-rose-50 flex items-center justify-center shadow-inner">
+                <svg class="w-11 h-11 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="13" r="8"></circle>
+                    <path d="M12 9v4l2 2"></path>
+                    <path d="M5 3 2 6"></path>
+                    <path d="m22 6-3-3"></path>
+                    <path d="M6.38 18.7 4 21"></path>
+                    <path d="M17.64 18.67 20 21"></path>
+                </svg>
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full bg-rose-100 text-rose-600 text-xs font-extrabold tracking-wide mb-3">
+                TIME PRECISION CHALLENGE
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mb-2">
+                10.00초를 맞춰라!
+            </h1>
+            <p class="text-sm text-slate-500 font-medium mb-6">
+                단 0.01초의 오차도 허용하지 않는 집중력 승부
+            </p>
+
+            <div class="mb-3 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-extrabold">
+                학번+이름 형식으로 써주십시오
+            </div>
+
+            <div class="space-y-3">
+                <input
+                    id="player-name-input"
+                    type="text"
+                    maxlength="24"
+                    placeholder="예: 10101홍길동"
+                    autocomplete="off"
+                    class="w-full px-4 py-4 rounded-2xl border-2 border-slate-200 focus:border-rose-500 focus:outline-none text-center text-lg font-extrabold text-slate-800 placeholder:text-slate-400 transition"
+                >
+                <button
+                    id="start-entry-btn"
+                    type="button"
+                    class="w-full py-4 rounded-2xl bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 active:scale-[0.98] text-white text-lg font-black shadow-lg shadow-rose-500/30 transition cursor-pointer"
+                >
+                    도전 시작하기 →
+                </button>
+            </div>
+
+            <div class="mt-6 pt-5 border-t border-slate-100 text-left space-y-2 text-xs text-slate-500 font-medium">
+                <p class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-extrabold flex items-center justify-center shrink-0">1</span>
+                    <span><b>10.00초</b>에 가장 가깝게 스톱워치를 멈추면 1위!</span>
+                </p>
+                <p class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-extrabold flex items-center justify-center shrink-0">2</span>
+                    <span>동점일 경우 <b>같은 기록을 여러 번 달성</b>한 사람이 우위!</span>
+                </p>
+                <p class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-extrabold flex items-center justify-center shrink-0">3</span>
+                    <span>달성 횟수까지 같으면 <b>먼저 기록을 세운 사람</b>이 상위!</span>
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 메인 게임 화면 -->
+    <main id="game-screen" class="hidden w-full max-w-lg space-y-5 pb-10">
+        <!-- 상단 헤더 -->
+        <header class="bg-white rounded-3xl shadow-md border border-slate-100 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-col">
+                <span class="text-[11px] font-bold text-slate-400">도전자</span>
+                <span id="current-player-label" class="text-base font-black text-slate-800 leading-tight">-</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                <span id="personal-best-pill" class="hidden px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 text-xs font-extrabold">
+                    내 최고: <span id="personal-best-value">-</span>초
+                </span>
+                <button
+                    id="sound-toggle-btn"
+                    type="button"
+                    class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold flex items-center gap-1 transition cursor-pointer"
+                >
+                    <span id="sound-toggle-icon">🔊</span>
+                    <span id="sound-toggle-text">소리 켜짐</span>
+                </button>
+                <button
+                    id="change-name-btn"
+                    type="button"
+                    class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition cursor-pointer"
+                >
+                    이름 변경
+                </button>
+            </div>
+        </header>
+
+        <!-- 중앙 알람시계 & 버튼 카드 -->
+        <section class="bg-white rounded-3xl shadow-xl border border-slate-100 px-5 py-7 sm:py-8 text-center">
+            <div class="mb-4">
+                <span id="clock-status-badge" class="inline-block px-3.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold tracking-wider">
+                    READY
+                </span>
+            </div>
+
+            <!-- 가운데가 빈 알람시계 그래픽 -->
+            <div id="alarm-clock-wrapper" class="clock-shell mb-6">
+                <div class="clock-top-knob"></div>
+                <div class="clock-ear clock-ear-left"></div>
+                <div class="clock-ear clock-ear-right"></div>
+                <div class="clock-foot clock-foot-left"></div>
+                <div class="clock-foot clock-foot-right"></div>
+                <div class="clock-ring">
+                    <div class="clock-hollow">
+                        <span id="timer-display" class="font-digital text-5xl sm:text-6xl font-black text-slate-900 tracking-tight">10.00</span>
+                        <span id="timer-sub-text" class="mt-1.5 text-xs font-bold text-slate-400">목표: 10.00초</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 결과 메시지 영역 -->
+            <div id="result-box" class="hidden mb-5 px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <p id="result-main-text" class="text-base sm:text-lg font-black text-slate-800">-</p>
+                <p id="result-sub-text" class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">-</p>
+            </div>
+
+            <!-- 대형 컨트롤 버튼 (Start -> Stop -> Replay) -->
+            <div class="flex justify-center">
+                <button
+                    id="main-action-btn"
+                    type="button"
+                    class="w-full max-w-xs py-5 px-8 rounded-3xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 active:scale-[0.97] text-white text-2xl font-black tracking-wide shadow-xl shadow-emerald-500/30 border-b-4 border-emerald-700 transition cursor-pointer"
+                >
+                    Start
+                </button>
+            </div>
+
+            <p class="mt-4 text-xs text-slate-400 font-medium">
+                20.00초가 지나면 자동으로 정지되고 Replay로 바뀝니다.
+            </p>
+        </section>
+
+        <!-- 실시간 공유 랭킹 보드 -->
+        <section class="bg-white rounded-3xl shadow-lg border border-slate-100 p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
+                        <span>🏆</span> 실시간 명예의 전당
+                    </h2>
+                    <p id="ranking-sync-status" class="text-[11px] font-bold text-emerald-600 mt-0.5">
+                        실시간 동기화 준비 중...
+                    </p>
+                </div>
+                <span id="ranking-count-pill" class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold">
+                    총 0명
+                </span>
+            </div>
+
+            <div id="ranking-list" class="space-y-2">
+                <!-- JS로 동적 렌더링 -->
+            </div>
+        </section>
+
+        <!-- 개인별 뱃지 도감 (랭킹 아래 칸) -->
+        <section class="bg-white rounded-3xl shadow-lg border border-slate-100 p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-lg font-black text-slate-900 flex items-center gap-1.5">
+                        <span>🎖️</span> 나의 뱃지 도감
+                    </h2>
+                    <p class="text-[11px] font-bold text-slate-500 mt-0.5">
+                        <span id="badge-owner-name" class="text-rose-500">-</span> 님의 개인 수집 현황
+                    </p>
+                </div>
+                <span id="badge-progress-pill" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">
+                    0 / 9 획득
+                </span>
+            </div>
+
+            <div id="badge-grid-container" class="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <!-- 9종 뱃지 카드 동적 렌더링 -->
+            </div>
+        </section>
+    </main>
+
+    <!-- 메인 애플리케이션 스크립트 -->
+    <script>
+        (function () {
+            'use strict';
+
+            // -----------------------------------------------------------------
+            // 1. 안전한 스토리지 폴백 (모바일 웹뷰 SecurityError 방지)
+            // -----------------------------------------------------------------
+            var memoryStore = {};
+            var STORAGE_KEYS = {
+                RANKINGS: 'stopwatch10s_rankings_v2',
+                BADGES: 'stopwatch10s_badges_v2'
+            };
+
+            function safeGetItem(key) {
+                try {
+                    return window.localStorage.getItem(key);
+                } catch (e) {
+                    return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+                }
+            }
+
+            function safeSetItem(key, value) {
+                memoryStore[key] = value;
+                try {
+                    window.localStorage.setItem(key, value);
+                } catch (e) {
+                    // 무시하고 메모리 폴백 유지
+                }
+            }
+
+            function loadLocalRankings() {
+                try {
+                    var raw = safeGetItem(STORAGE_KEYS.RANKINGS);
+                    var parsed = raw ? JSON.parse(raw) : [];
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            function saveLocalRankings(list) {
+                try {
+                    safeSetItem(STORAGE_KEYS.RANKINGS, JSON.stringify(list));
+                } catch (e) {}
+            }
+
+            function loadLocalBadgesMap() {
+                try {
+                    var raw = safeGetItem(STORAGE_KEYS.BADGES);
+                    var parsed = raw ? JSON.parse(raw) : {};
+                    return (parsed && typeof parsed === 'object') ? parsed : {};
+                } catch (e) {
+                    return {};
+                }
+            }
+
+            function saveLocalBadgesMap(map) {
+                try {
+                    safeSetItem(STORAGE_KEYS.BADGES, JSON.stringify(map));
+                } catch (e) {}
+            }
+
+            // -----------------------------------------------------------------
+            // 2. 개인별 뱃지 도감 9종 정의
+            // -----------------------------------------------------------------
+            var BADGE_DEFS = [
+                {
+                    id: 'almost',
+                    name: '아쉬워요',
+                    conditionText: '9.99, 10.01',
+                    emoji: '😭',
+                    bgClass: 'from-rose-100 to-orange-100 border-rose-300',
+                    check: function (sec) { return sec === '9.99' || sec === '10.01'; }
+                },
+                {
+                    id: 'almost_master',
+                    name: '아쉬움의 달인',
+                    conditionText: '10.00±0.05 10회',
+                    emoji: '🧘',
+                    bgClass: 'from-amber-100 to-yellow-100 border-amber-300',
+                    check: function (sec, badgeData) { return (badgeData.nearCount || 0) >= 10; }
+                },
+                {
+                    id: 'samiljeol',
+                    name: '삼일절',
+                    conditionText: '3.01',
+                    emoji: '🇰🇷',
+                    bgClass: 'from-sky-100 to-blue-100 border-sky-300',
+                    check: function (sec) { return sec === '3.01'; }
+                },
+                {
+                    id: 'pi',
+                    name: 'π',
+                    conditionText: '3.14',
+                    emoji: '🥧',
+                    bgClass: 'from-violet-100 to-purple-100 border-violet-300',
+                    check: function (sec) { return sec === '3.14'; }
+                },
+                {
+                    id: 'childrens_day',
+                    name: '어린이날',
+                    conditionText: '5.05',
+                    emoji: '🎈',
+                    bgClass: 'from-pink-100 to-rose-100 border-pink-300',
+                    check: function (sec) { return sec === '5.05'; }
+                },
+                {
+                    id: 'lucky_seven',
+                    name: '행운의 숫자',
+                    conditionText: '7.77',
+                    emoji: '🍀',
+                    bgClass: 'from-emerald-100 to-green-100 border-emerald-300',
+                    check: function (sec) { return sec === '7.77'; }
+                },
+                {
+                    id: 'liberation_day',
+                    name: '광복절',
+                    conditionText: '8.15',
+                    emoji: '🕊️',
+                    bgClass: 'from-cyan-100 to-teal-100 border-cyan-300',
+                    check: function (sec) { return sec === '8.15'; }
+                },
+                {
+                    id: 'christmas',
+                    name: '성탄절',
+                    conditionText: '12.25',
+                    emoji: '🎄',
+                    bgClass: 'from-red-100 to-emerald-100 border-red-300',
+                    check: function (sec) { return sec === '12.25'; }
+                },
+                {
+                    id: 'last_one',
+                    name: '최후의 1인',
+                    conditionText: '20.00',
+                    emoji: '⌛',
+                    bgClass: 'from-slate-200 to-zinc-100 border-slate-400',
+                    check: function (sec) { return sec === '20.00'; }
+                }
+            ];
+
+            // -----------------------------------------------------------------
+            // 3. DOM 요소 참조 & 앱 상태
+            // -----------------------------------------------------------------
+            var entryScreen = document.getElementById('entry-screen');
+            var gameScreen = document.getElementById('game-screen');
+            var playerNameInput = document.getElementById('player-name-input');
+            var startEntryBtn = document.getElementById('start-entry-btn');
+
+            var currentPlayerLabel = document.getElementById('current-player-label');
+            var personalBestPill = document.getElementById('personal-best-pill');
+            var personalBestValue = document.getElementById('personal-best-value');
+            var soundToggleBtn = document.getElementById('sound-toggle-btn');
+            var soundToggleIcon = document.getElementById('sound-toggle-icon');
+            var soundToggleText = document.getElementById('sound-toggle-text');
+            var changeNameBtn = document.getElementById('change-name-btn');
+
+            var alarmClockWrapper = document.getElementById('alarm-clock-wrapper');
+            var clockStatusBadge = document.getElementById('clock-status-badge');
+            var timerDisplay = document.getElementById('timer-display');
+            var timerSubText = document.getElementById('timer-sub-text');
+            var resultBox = document.getElementById('result-box');
+            var resultMainText = document.getElementById('result-main-text');
+            var resultSubText = document.getElementById('result-sub-text');
+            var mainActionBtn = document.getElementById('main-action-btn');
+
+            var rankingSyncStatus = document.getElementById('ranking-sync-status');
+            var rankingCountPill = document.getElementById('ranking-count-pill');
+            var rankingList = document.getElementById('ranking-list');
+
+            var badgeOwnerName = document.getElementById('badge-owner-name');
+            var badgeProgressPill = document.getElementById('badge-progress-pill');
+            var badgeGridContainer = document.getElementById('badge-grid-container');
+
+            var toastContainer = document.getElementById('toast-container');
+            var fireworksCanvas = document.getElementById('fireworks-canvas');
+            var celebrationBanner = document.getElementById('celebration-banner');
+            var celebrationEmoji = document.getElementById('celebration-emoji');
+            var celebrationTitle = document.getElementById('celebration-title');
+            var celebrationSubtitle = document.getElementById('celebration-subtitle');
+
+            var timerState = 'IDLE'; // 'IDLE' | 'RUNNING' | 'STOPPED'
+            var startPerfTime = 0;
+            var rafId = null;
+
+            // 전역 브릿지 상태 (Firebase 모듈과 통신)
+            window.appState = {
+                currentPlayerName: '',
+                rankings: loadLocalRankings(), // 초기값 빈 배열 [] (더미 0명)
+                badgesMap: loadLocalBadgesMap(),
+                cloudSync: null,
+                onRankingsUpdated: function (newRankings) {
+                    window.appState.rankings = Array.isArray(newRankings) ? newRankings : [];
+                    saveLocalRankings(window.appState.rankings);
+                    renderRankings();
+                    updatePersonalBestUI();
+                },
+                onBadgesUpdated: function (playerName, data) {
+                    if (!playerName || !data) return;
+                    window.appState.badgesMap[playerName] = {
+                        unlocked: Array.isArray(data.unlocked) ? data.unlocked : [],
+                        nearCount: Number(data.nearCount) || 0
+                    };
+                    saveLocalBadgesMap(window.appState.badgesMap);
+                    if (window.appState.currentPlayerName === playerName) {
+                        renderBadges();
+                    }
+                },
+                setSyncStatus: function (text, isOk) {
+                    if (!rankingSyncStatus) return;
+                    rankingSyncStatus.textContent = text;
+                    rankingSyncStatus.className = 'text-[11px] font-bold mt-0.5 ' + (isOk ? 'text-emerald-600' : 'text-amber-600');
+                }
+            };
+
+            // -----------------------------------------------------------------
+            // 4. Web Audio API 신나는 '째깍째깍' 리듬 + 효과음(SFX) 엔진
+            // -----------------------------------------------------------------
+            var SoundEngine = (function () {
+                var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                var ctx = null;
+                var isMuted = false;
+                var tickTimer = null;
+                var isTicking = false;
+                var tickStep = 0;
+                var TICK_INTERVAL_MS = 200; // 신나는 150 BPM 째깍째깍 템포
+
+                function ensureContext() {
+                    if (!AudioCtx) return null;
+                    if (!ctx) {
+                        try {
+                            ctx = new AudioCtx();
+                        } catch (e) {
+                            return null;
+                        }
+                    }
+                    if (ctx && ctx.state === 'suspended') {
+                        ctx.resume().catch(function () {});
+                    }
+                    return ctx;
+                }
+
+                function playVoice(freq, type, duration, gainPeak, delaySec, slideToFreq) {
+                    if (isMuted || !freq) return;
+                    var ac = ensureContext();
+                    if (!ac) return;
+                    try {
+                        var now = ac.currentTime + (delaySec || 0);
+                        var osc = ac.createOscillator();
+                        var gain = ac.createGain();
+                        osc.type = type || 'triangle';
+                        osc.frequency.setValueAtTime(freq, now);
+                        if (slideToFreq) {
+                            osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
+                        }
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.008);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                        osc.connect(gain);
+                        gain.connect(ac.destination);
+                        osc.start(now);
+                        osc.stop(now + duration + 0.02);
+                    } catch (e) {}
+                }
+
+                function playNoiseBurst(duration, gainPeak, delaySec, filterFreq, filterType) {
+                    if (isMuted) return;
+                    var ac = ensureContext();
+                    if (!ac) return;
+                    try {
+                        var now = ac.currentTime + (delaySec || 0);
+                        var bufferSize = Math.max(1, Math.floor(ac.sampleRate * duration));
+                        var buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+                        var data = buffer.getChannelData(0);
+                        for (var i = 0; i < bufferSize; i++) {
+                            data[i] = Math.random() * 2 - 1;
+                        }
+                        var noise = ac.createBufferSource();
+                        noise.buffer = buffer;
+                        var filter = ac.createBiquadFilter();
+                        filter.type = filterType || 'bandpass';
+                        filter.frequency.setValueAtTime(filterFreq || 1200, now);
+                        var gain = ac.createGain();
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.01);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                        noise.connect(filter);
+                        filter.connect(gain);
+                        gain.connect(ac.destination);
+                        noise.start(now);
+                        noise.stop(now + duration + 0.02);
+                    } catch (e) {}
+                }
+
+                function playTickStep() {
+                    if (!isTicking || isMuted) return;
+                    var step = tickStep % 4;
+                    if (step === 0) {
+                        playVoice(980, 'triangle', 0.055, 0.22, 0, 680);
+                        playVoice(165, 'sine', 0.09, 0.16, 0, 58);
+                    } else if (step === 1) {
+                        playNoiseBurst(0.035, 0.05, 0, 5200, 'highpass');
+                    } else if (step === 2) {
+                        playVoice(760, 'triangle', 0.05, 0.18, 0, 520);
+                        playNoiseBurst(0.04, 0.07, 0, 6500, 'highpass');
+                    } else {
+                        playVoice(1180, 'sine', 0.03, 0.07, 0, 920);
+                        playNoiseBurst(0.03, 0.04, 0, 4800, 'highpass');
+                    }
+                    tickStep = (tickStep + 1) % 4;
+                }
+
+                function startTicking() {
+                    ensureContext();
+                    stopTicking();
+                    isTicking = true;
+                    tickStep = 0;
+                    playTickStep();
+                    tickTimer = setInterval(playTickStep, TICK_INTERVAL_MS);
+                }
+
+                function stopTicking() {
+                    isTicking = false;
+                    if (tickTimer) {
+                        clearInterval(tickTimer);
+                        tickTimer = null;
+                    }
+                }
+
+                function toggleMute() {
+                    isMuted = !isMuted;
+                    if (isMuted) {
+                        stopTicking();
+                    } else {
+                        ensureContext();
+                        if (timerState === 'RUNNING') {
+                            startTicking();
+                        }
+                        playSfx('click');
+                    }
+                    return isMuted;
+                }
+
+                function playFanfareChord(freqs, startDelay, duration, peak) {
+                    for (var i = 0; i < freqs.length; i++) {
+                        playVoice(freqs[i], 'sawtooth', duration, peak * 0.4, startDelay);
+                        playVoice(freqs[i], 'triangle', duration, peak * 0.6, startDelay);
+                    }
+                }
+
+                function playFireworkPop(delaySec) {
+                    playVoice(190, 'sine', 0.16, 0.28, delaySec, 48);
+                    playNoiseBurst(0.28, 0.24, delaySec, 900, 'lowpass');
+                    playNoiseBurst(0.18, 0.14, delaySec + 0.06, 3600, 'highpass');
+                }
+
+                function playSfx(kind) {
+                    if (isMuted) return;
+                    ensureContext();
+                    if (kind === 'click') {
+                        playVoice(620, 'sine', 0.08, 0.16, 0, 960);
+                    } else if (kind === 'start') {
+                        playVoice(523.25, 'triangle', 0.09, 0.18, 0);
+                        playVoice(783.99, 'triangle', 0.14, 0.22, 0.07);
+                    } else if (kind === 'stop') {
+                        playVoice(1350, 'square', 0.035, 0.14, 0, 420);
+                        playVoice(660, 'triangle', 0.12, 0.15, 0.03);
+                    } else if (kind === 'normal_finish') {
+                        playVoice(523.25, 'sine', 0.13, 0.14, 0.06);
+                        playVoice(659.25, 'sine', 0.20, 0.15, 0.16);
+                    } else if (kind === 'timeout') {
+                        // 20.00초 자동 종료: 뚜렷한 '띵-띵!' 이중 벨 알람
+                        playVoice(1174.66, 'sine', 0.32, 0.26, 0);
+                        playVoice(2349.32, 'triangle', 0.20, 0.12, 0);
+                        playVoice(1567.98, 'sine', 0.45, 0.28, 0.24);
+                        playVoice(3135.96, 'triangle', 0.28, 0.14, 0.24);
+                    } else if (kind === 'new_record') {
+                        // 신기록: 신나는 빵빠레 + 폭죽 연속 팡!
+                        playFanfareChord([523.25, 659.25], 0.02, 0.14, 0.18);
+                        playFanfareChord([659.25, 783.99], 0.16, 0.14, 0.18);
+                        playFanfareChord([783.99, 1046.50], 0.30, 0.16, 0.20);
+                        playFanfareChord([523.25, 659.25, 783.99, 1046.50], 0.46, 0.65, 0.22);
+                        playFireworkPop(0.18);
+                        playFireworkPop(0.50);
+                        playFireworkPop(0.88);
+                    } else if (kind === 'perfect') {
+                        // 10.00초 완벽 성공: 초대형 화려한 브라스 빵빠레 + 폭죽 4연발
+                        playFanfareChord([523.25, 659.25, 783.99], 0.02, 0.15, 0.22);
+                        playFanfareChord([587.33, 739.99, 880.00], 0.18, 0.15, 0.22);
+                        playFanfareChord([659.25, 830.61, 987.77], 0.34, 0.15, 0.22);
+                        playFanfareChord([523.25, 659.25, 783.99, 1046.50, 1318.51], 0.50, 0.85, 0.24);
+                        playFireworkPop(0.12);
+                        playFireworkPop(0.38);
+                        playFireworkPop(0.68);
+                        playFireworkPop(1.05);
+                    } else if (kind === 'badge') {
+                        playVoice(783.99, 'sine', 0.14, 0.20, 0.04);
+                        playVoice(987.77, 'sine', 0.14, 0.20, 0.12);
+                        playVoice(1174.66, 'sine', 0.16, 0.20, 0.20);
+                        playVoice(1567.98, 'sine', 0.48, 0.24, 0.28);
+                        playVoice(2093.00, 'triangle', 0.38, 0.14, 0.32);
+                    }
+                }
+
+                return {
+                    startTicking: startTicking,
+                    stopTicking: stopTicking,
+                    toggleMute: toggleMute,
+                    playSfx: playSfx
+                };
+            })();
+
+            // -----------------------------------------------------------------
+            // 5. 전체 화면 폭죽(컨페티 & 불꽃) Canvas 애니메이션 & 축하 배너
+            // -----------------------------------------------------------------
+            var fireworksCtx = fireworksCanvas ? fireworksCanvas.getContext('2d') : null;
+            var particles = [];
+            var fwRafId = null;
+            var bannerHideTimer = null;
+
+            function resizeFireworksCanvas() {
+                if (!fireworksCanvas) return;
+                fireworksCanvas.width = window.innerWidth;
+                fireworksCanvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeFireworksCanvas);
+            resizeFireworksCanvas();
+
+            function spawnFireworkBurst(originX, originY, count) {
+                var colors = ['#f43f5e', '#f59e0b', '#10b981', '#3b82f6', '#a855f7', '#ec4899', '#facc15'];
+                for (var i = 0; i < count; i++) {
+                    var angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+                    var speed = 2.8 + Math.random() * 6.5;
+                    particles.push({
+                        x: originX,
+                        y: originY,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 1.5,
+                        size: 4 + Math.random() * 5,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        alpha: 1,
+                        decay: 0.014 + Math.random() * 0.012,
+                        shape: Math.random() > 0.45 ? 'rect' : 'circle',
+                        rotation: Math.random() * Math.PI * 2,
+                        vRot: (Math.random() - 0.5) * 0.25
+                    });
+                }
+            }
+
+            function runFireworksLoop() {
+                if (!fireworksCtx || !fireworksCanvas) return;
+                fireworksCtx.clearRect(0, 0, fireworksCanvas.width, fireworksCanvas.height);
+                for (var i = particles.length - 1; i >= 0; i--) {
+                    var p = particles[i];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.14;
+                    p.vx *= 0.985;
+                    p.rotation += p.vRot;
+                    p.alpha -= p.decay;
+                    if (p.alpha <= 0) {
+                        particles.splice(i, 1);
+                        continue;
+                    }
+                    fireworksCtx.save();
+                    fireworksCtx.globalAlpha = Math.max(0, p.alpha);
+                    fireworksCtx.translate(p.x, p.y);
+                    fireworksCtx.rotate(p.rotation);
+                    fireworksCtx.fillStyle = p.color;
+                    if (p.shape === 'rect') {
+                        fireworksCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+                    } else {
+                        fireworksCtx.beginPath();
+                        fireworksCtx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+                        fireworksCtx.fill();
+                    }
+                    fireworksCtx.restore();
+                }
+                if (particles.length > 0) {
+                    fwRafId = requestAnimationFrame(runFireworksLoop);
+                } else {
+                    fwRafId = null;
+                }
+            }
+
+            function launchCelebration(isPerfect) {
+                resizeFireworksCanvas();
+                var w = window.innerWidth;
+                var h = window.innerHeight;
+                var bursts = isPerfect
+                    ? [
+                        { x: w * 0.5, y: h * 0.30, c: 55, d: 0 },
+                        { x: w * 0.22, y: h * 0.38, c: 42, d: 220 },
+                        { x: w * 0.78, y: h * 0.35, c: 42, d: 420 },
+                        { x: w * 0.45, y: h * 0.22, c: 50, d: 680 },
+                        { x: w * 0.65, y: h * 0.42, c: 45, d: 920 }
+                    ]
+                    : [
+                        { x: w * 0.5, y: h * 0.32, c: 45, d: 0 },
+                        { x: w * 0.28, y: h * 0.38, c: 34, d: 260 },
+                        { x: w * 0.72, y: h * 0.36, c: 34, d: 520 }
+                    ];
+
+                bursts.forEach(function (b) {
+                    setTimeout(function () {
+                        spawnFireworkBurst(b.x, b.y, b.c);
+                        if (!fwRafId) {
+                            fwRafId = requestAnimationFrame(runFireworksLoop);
+                        }
+                    }, b.d);
+                });
+
+                if (celebrationBanner) {
+                    celebrationEmoji.textContent = isPerfect ? '👑🎆🎉🎆👑' : '🎉🔥✨';
+                    celebrationTitle.textContent = isPerfect ? '완벽한 10.00초! 전설의 탄생!' : '축하합니다! 신기록 달성!';
+                    celebrationSubtitle.textContent = isPerfect ? '오차 0.00초! 폭죽과 빵빠레가 울려 퍼집니다!' : '최고 기록을 갈아치웠어요! 멋져요!';
+                    celebrationBanner.classList.remove('hidden');
+                    if (bannerHideTimer) clearTimeout(bannerHideTimer);
+                    bannerHideTimer = setTimeout(function () {
+                        celebrationBanner.classList.add('hidden');
+                    }, 3400);
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // 6. 토스트 알림 유틸 (alert() 대체)
+            // -----------------------------------------------------------------
+            function showToast(message, type) {
+                if (!toastContainer) return;
+                var toast = document.createElement('div');
+                var colorClass = 'bg-slate-800 text-white';
+                if (type === 'badge') {
+                    colorClass = 'bg-gradient-to-r from-amber-500 to-orange-500 text-white';
+                } else if (type === 'error') {
+                    colorClass = 'bg-rose-600 text-white';
+                } else if (type === 'success') {
+                    colorClass = 'bg-emerald-600 text-white';
+                }
+                toast.className = 'px-4 py-2.5 rounded-2xl shadow-xl text-sm font-extrabold text-center animate-pop-in ' + colorClass;
+                toast.textContent = message;
+                toastContainer.appendChild(toast);
+                setTimeout(function () {
+                    toast.style.opacity = '0';
+                    toast.style.transition = 'opacity 0.3s ease';
+                    setTimeout(function () {
+                        if (toast.parentNode) toast.parentNode.removeChild(toast);
+                    }, 300);
+                }, 2600);
+            }
+
+            // -----------------------------------------------------------------
+            // 7. 랭킹 정렬 & 기록 갱신 로직
+            // -----------------------------------------------------------------
+            function sortRankings(list) {
+                return list.slice().sort(function (a, b) {
+                    var diffA = Math.abs(Number(a.bestRecord) - 10.00);
+                    var diffB = Math.abs(Number(b.bestRecord) - 10.00);
+                    if (Math.abs(diffA - diffB) > 0.0001) {
+                        return diffA - diffB; // 1순위: 10.00초에 가까운 순
+                    }
+                    var countA = Number(a.bestCount) || 1;
+                    var countB = Number(b.bestCount) || 1;
+                    if (countA !== countB) {
+                        return countB - countA; // 2순위: 같은 기록 여러 번 달성 우선
+                    }
+                    return (Number(a.firstAchievedAt) || 0) - (Number(b.firstAchievedAt) || 0); // 3순위: 먼저 세운 사람 우선
+                });
+            }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function renderRankings() {
+                if (!rankingList || !rankingCountPill) return;
+                var sorted = sortRankings(window.appState.rankings);
+                rankingCountPill.textContent = '총 ' + sorted.length + '명';
+
+                if (sorted.length === 0) {
+                    rankingList.innerHTML =
+                        '<div class="py-8 px-4 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-200">' +
+                        '<p class="text-2xl mb-1.5">🎯</p>' +
+                        '<p class="text-sm font-extrabold text-slate-600">아직 등록된 기록이 없습니다.</p>' +
+                        '<p class="text-xs font-medium text-slate-400 mt-1">첫 번째 주인공이 되어 10.00초에 도전해보세요!</p>' +
+                        '</div>';
+                    return;
+                }
+
+                var html = '';
+                sorted.forEach(function (entry, idx) {
+                    var rank = idx + 1;
+                    var isMe = entry.name === window.appState.currentPlayerName;
+                    var diff = Math.abs(Number(entry.bestRecord) - 10.00).toFixed(2);
+                    var rankBadge = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : rank));
+                    var countTag = (entry.bestCount && entry.bestCount > 1)
+                        ? '<span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">' + entry.bestCount + '회</span>'
+                        : '';
+
+                    html +=
+                        '<div class="flex items-center justify-between px-3.5 py-3 rounded-2xl border transition ' +
+                        (isMe ? 'bg-rose-50 border-rose-200 shadow-sm' : 'bg-slate-50/70 border-slate-100') + '">' +
+                        '<div class="flex items-center gap-3 min-w-0">' +
+                        '<span class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-black shrink-0 ' +
+                        (rank <= 3 ? 'bg-white shadow-sm text-lg' : 'bg-slate-200 text-slate-600') + '">' + rankBadge + '</span>' +
+                        '<div class="min-w-0">' +
+                        '<p class="text-sm font-black text-slate-800 truncate flex items-center">' +
+                        escapeHtml(entry.name) +
+                        (isMe ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[9px] font-black">나</span>' : '') +
+                        countTag +
+                        '</p>' +
+                        '<p class="text-[11px] font-bold text-slate-400">오차 ±' + diff + '초</p>' +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="text-right shrink-0 ml-2">' +
+                        '<span class="font-digital text-lg font-black ' + (diff === '0.00' ? 'text-rose-600' : 'text-slate-900') + '">' +
+                        Number(entry.bestRecord).toFixed(2) + '초</span>' +
+                        '</div>' +
+                        '</div>';
+                });
+                rankingList.innerHTML = html;
+            }
+
+            function updatePersonalBestUI() {
+                var name = window.appState.currentPlayerName;
+                if (!name) return;
+                var found = window.appState.rankings.find(function (r) { return r.name === name; });
+                if (found) {
+                    personalBestValue.textContent = Number(found.bestRecord).toFixed(2);
+                    personalBestPill.classList.remove('hidden');
+                } else {
+                    personalBestPill.classList.add('hidden');
+                }
+            }
+
+            function getPlayerBadgeData(name) {
+                if (!window.appState.badgesMap[name]) {
+                    window.appState.badgesMap[name] = { unlocked: [], nearCount: 0 };
+                }
+                return window.appState.badgesMap[name];
+            }
+
+            function renderBadges() {
+                if (!badgeGridContainer || !badgeProgressPill || !badgeOwnerName) return;
+                var name = window.appState.currentPlayerName;
+                badgeOwnerName.textContent = name || '-';
+                var data = getPlayerBadgeData(name);
+                var unlockedSet = {};
+                (data.unlocked || []).forEach(function (id) { unlockedSet[id] = true; });
+
+                var unlockedCount = 0;
+                var html = '';
+                BADGE_DEFS.forEach(function (b) {
+                    var isUnlocked = Boolean(unlockedSet[b.id]);
+                    if (isUnlocked) unlockedCount++;
+
+                    var iconSlot = isUnlocked
+                        ? '<div class="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-full bg-gradient-to-br ' + b.bgClass + ' border-2 flex items-center justify-center text-2xl sm:text-3xl shadow-sm mb-2">' + b.emoji + '</div>'
+                        : '<div class="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-full border-2 border-dashed border-slate-300 bg-slate-50 mb-2"></div>';
+
+                    var extraHint = (b.id === 'almost_master' && !isUnlocked && (data.nearCount || 0) > 0)
+                        ? ' (' + data.nearCount + '/10)'
+                        : '';
+
+                    html +=
+                        '<div class="rounded-2xl border p-2.5 sm:p-3 text-center transition ' +
+                        (isUnlocked ? 'bg-white border-amber-200 shadow-sm' : 'bg-slate-50/70 border-slate-200') + '">' +
+                        iconSlot +
+                        '<p class="text-xs font-black ' + (isUnlocked ? 'text-slate-900' : 'text-slate-600') + ' leading-tight">' + b.name + '</p>' +
+                        '<p class="text-[10px] font-bold ' + (isUnlocked ? 'text-amber-600' : 'text-slate-400') + ' mt-0.5 leading-tight">' + b.conditionText + extraHint + '</p>' +
+                        '</div>';
+                });
+
+                badgeProgressPill.textContent = unlockedCount + ' / ' + BADGE_DEFS.length + ' 획득';
+                badgeGridContainer.innerHTML = html;
+            }
+
+            // -----------------------------------------------------------------
+            // 8. 게임 핵심 로직 (Start -> Stop -> Replay / 20.00초 자동 종료)
+            // -----------------------------------------------------------------
+            function enterGame() {
+                var name = (playerNameInput.value || '').trim();
+                if (!name) {
+                    SoundEngine.playSfx('click');
+                    showToast('학번+이름을 입력해주세요!', 'error');
+                    playerNameInput.focus();
+                    return;
+                }
+                SoundEngine.playSfx('click');
+                window.appState.currentPlayerName = name;
+                currentPlayerLabel.textContent = name;
+
+                entryScreen.classList.add('hidden');
+                gameScreen.classList.remove('hidden');
+
+                resetToIdle();
+                renderRankings();
+                updatePersonalBestUI();
+                renderBadges();
+
+                if (window.appState.cloudSync && typeof window.appState.cloudSync.loadPlayerBadges === 'function') {
+                    window.appState.cloudSync.loadPlayerBadges(name);
+                }
+            }
+
+            function resetToIdle() {
+                SoundEngine.stopTicking();
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+                timerState = 'IDLE';
+                timerDisplay.textContent = '10.00';
+                timerSubText.textContent = '목표: 10.00초';
+                clockStatusBadge.textContent = 'READY';
+                clockStatusBadge.className = 'inline-block px-3.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-extrabold tracking-wider';
+                alarmClockWrapper.classList.remove('alarm-ringing');
+                resultBox.classList.add('hidden');
+
+                mainActionBtn.textContent = 'Start';
+                mainActionBtn.className = 'w-full max-w-xs py-5 px-8 rounded-3xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 active:scale-[0.97] text-white text-2xl font-black tracking-wide shadow-xl shadow-emerald-500/30 border-b-4 border-emerald-700 transition cursor-pointer';
+            }
+
+            function startTimer() {
+                timerState = 'RUNNING';
+                startPerfTime = performance.now();
+                SoundEngine.playSfx('start');
+                SoundEngine.startTicking();
+
+                clockStatusBadge.textContent = 'RUNNING...';
+                clockStatusBadge.className = 'inline-block px-3.5 py-1 rounded-full bg-rose-100 text-rose-600 text-xs font-extrabold tracking-wider animate-pulse';
+                timerSubText.textContent = '10.00초에 멈추세요!';
+                resultBox.classList.add('hidden');
+
+                mainActionBtn.textContent = 'Stop';
+                mainActionBtn.className = 'w-full max-w-xs py-5 px-8 rounded-3xl bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 active:scale-[0.97] text-white text-2xl font-black tracking-wide shadow-xl shadow-rose-500/30 border-b-4 border-red-800 transition cursor-pointer';
+
+                function loop() {
+                    if (timerState !== 'RUNNING') return;
+                    var elapsedSec = (performance.now() - startPerfTime) / 1000;
+                    if (elapsedSec >= 20.00) {
+                        stopTimer(20.00, true);
+                        return;
+                    }
+                    timerDisplay.textContent = elapsedSec.toFixed(2);
+                    rafId = requestAnimationFrame(loop);
+                }
+                rafId = requestAnimationFrame(loop);
+            }
+
+            function stopTimer(finalSec, isAutoTimeout) {
+                SoundEngine.stopTicking();
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+                timerState = 'STOPPED';
+
+                var fixedStr = finalSec.toFixed(2);
+                var fixedNum = Number(fixedStr);
+                var diff = Number(Math.abs(fixedNum - 10.00).toFixed(2));
+
+                timerDisplay.textContent = fixedStr;
+                timerSubText.textContent = '오차: ±' + diff.toFixed(2) + '초';
+
+                mainActionBtn.textContent = 'Replay';
+                mainActionBtn.className = 'w-full max-w-xs py-5 px-8 rounded-3xl bg-gradient-to-b from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 active:scale-[0.97] text-white text-2xl font-black tracking-wide shadow-xl shadow-indigo-500/30 border-b-4 border-blue-800 transition cursor-pointer';
+
+                // 랭킹 업데이트 검사
+                var playerName = window.appState.currentPlayerName;
+                var list = window.appState.rankings.slice();
+                var idx = list.findIndex(function (r) { return r.name === playerName; });
+                var isRecordImproved = false;
+                var isRecordTied = false;
+                var updatedRecordEntry = null;
+
+                if (idx === -1) {
+                    updatedRecordEntry = {
+                        name: playerName,
+                        bestRecord: fixedNum,
+                        bestCount: 1,
+                        firstAchievedAt: Date.now()
+                    };
+                    list.push(updatedRecordEntry);
+                    isRecordImproved = true;
+                } else {
+                    var prev = list[idx];
+                    var prevDiff = Math.abs(Number(prev.bestRecord) - 10.00);
+                    if (diff < prevDiff - 0.0001) {
+                        updatedRecordEntry = {
+                            name: playerName,
+                            bestRecord: fixedNum,
+                            bestCount: 1,
+                            firstAchievedAt: Date.now()
+                        };
+                        list[idx] = updatedRecordEntry;
+                        isRecordImproved = true;
+                    } else if (Math.abs(diff - prevDiff) < 0.0001) {
+                        updatedRecordEntry = {
+                            name: playerName,
+                            bestRecord: Number(prev.bestRecord),
+                            bestCount: (Number(prev.bestCount) || 1) + 1,
+                            firstAchievedAt: Number(prev.firstAchievedAt) || Date.now()
+                        };
+                        list[idx] = updatedRecordEntry;
+                        isRecordTied = true;
+                    }
+                }
+
+                window.appState.rankings = list;
+                saveLocalRankings(list);
+                renderRankings();
+                updatePersonalBestUI();
+
+                if (updatedRecordEntry && window.appState.cloudSync && typeof window.appState.cloudSync.saveRanking === 'function') {
+                    window.appState.cloudSync.saveRanking(updatedRecordEntry);
+                }
+
+                // 뱃지 체크
+                var badgeData = getPlayerBadgeData(playerName);
+                var badgeDataChanged = false;
+                if (diff <= 0.05) {
+                    badgeData.nearCount = (Number(badgeData.nearCount) || 0) + 1;
+                    badgeDataChanged = true;
+                }
+                var newlyUnlockedNames = [];
+                BADGE_DEFS.forEach(function (b) {
+                    if (badgeData.unlocked.indexOf(b.id) === -1 && b.check(fixedStr, badgeData)) {
+                        badgeData.unlocked.push(b.id);
+                        newlyUnlockedNames.push(b.name);
+                        badgeDataChanged = true;
+                    }
+                });
+
+                if (badgeDataChanged) {
+                    window.appState.badgesMap[playerName] = badgeData;
+                    saveLocalBadgesMap(window.appState.badgesMap);
+                    renderBadges();
+                    if (window.appState.cloudSync && typeof window.appState.cloudSync.saveBadges === 'function') {
+                        window.appState.cloudSync.saveBadges(playerName, badgeData);
+                    }
+                }
+
+                // 결과 UI & 효과음 / 폭죽 연출
+                resultBox.classList.remove('hidden');
+                if (isAutoTimeout) {
+                    SoundEngine.playSfx('timeout');
+                    alarmClockWrapper.classList.add('alarm-ringing');
+                    clockStatusBadge.textContent = 'TIME OVER (20.00)';
+                    clockStatusBadge.className = 'inline-block px-3.5 py-1 rounded-full bg-slate-800 text-white text-xs font-extrabold tracking-wider';
+                    resultMainText.textContent = '20.00초 초과! 자동 종료';
+                    resultSubText.textContent = 'Replay를 눌러 다시 도전해보세요!';
+                } else if (diff === 0) {
+                    SoundEngine.playSfx('perfect');
+                    launchCelebration(true);
+                    alarmClockWrapper.classList.add('alarm-ringing');
+                    clockStatusBadge.textContent = 'PERFECT 10.00!';
+                    clockStatusBadge.className = 'inline-block px-3.5 py-1 rounded-full bg-amber-400 text-slate-900 text-xs font-black tracking-wider';
+                    resultMainText.textContent = '🎉 완벽한 10.00초 달성!';
+                    resultSubText.textContent = isRecordTied ? '동일 최고 기록 달성 횟수가 +1 올랐어요!' : '오차 0.00초! 전설적인 기록입니다!';
+                } else {
+                    clockStatusBadge.textContent = 'STOPPED';
+                    clockStatusBadge.className = 'inline-block px-3.5 py-1 rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold tracking-wider';
+                    if (isRecordImproved) {
+                        SoundEngine.playSfx('new_record');
+                        launchCelebration(false);
+                        resultMainText.textContent = '🔥 신기록 달성! (' + fixedStr + '초)';
+                        resultSubText.textContent = '10.00초와의 오차: ±' + diff.toFixed(2) + '초';
+                    } else if (isRecordTied) {
+                        SoundEngine.playSfx('normal_finish');
+                        resultMainText.textContent = '👏 최고 기록 타이! (' + fixedStr + '초)';
+                        resultSubText.textContent = '같은 기록 달성 횟수가 증가해 동점 우위 점수 상승!';
+                    } else {
+                        SoundEngine.playSfx('normal_finish');
+                        resultMainText.textContent = fixedStr + '초에서 정지!';
+                        resultSubText.textContent = '10.00초와의 오차: ±' + diff.toFixed(2) + '초 (기존 기록 유지)';
+                    }
+                }
+
+                if (newlyUnlockedNames.length > 0) {
+                    newlyUnlockedNames.forEach(function (bName, i) {
+                        setTimeout(function () {
+                            showToast('🎖️ 뱃지 획득! [' + bName + ']', 'badge');
+                        }, i * 450);
+                    });
+                    setTimeout(function () {
+                        SoundEngine.playSfx('badge');
+                    }, (diff === 0 || isRecordImproved) ? 550 : 120);
+                }
+            }
+
+            // -----------------------------------------------------------------
+            // 9. 이벤트 바인딩
+            // -----------------------------------------------------------------
+            startEntryBtn.addEventListener('click', enterGame);
+            playerNameInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    enterGame();
+                }
+            });
+
+            mainActionBtn.addEventListener('click', function () {
+                if (timerState === 'IDLE') {
+                    startTimer();
+                } else if (timerState === 'RUNNING') {
+                    var elapsedSec = Math.min(20.00, (performance.now() - startPerfTime) / 1000);
+                    stopTimer(elapsedSec, elapsedSec >= 20.00);
+                } else {
+                    SoundEngine.playSfx('click');
+                    resetToIdle();
+                }
+            });
+
+            soundToggleBtn.addEventListener('click', function () {
+                var muted = SoundEngine.toggleMute();
+                soundToggleIcon.textContent = muted ? '🔇' : '🔊';
+                soundToggleText.textContent = muted ? '음소거' : '소리 켜짐';
+            });
+
+            changeNameBtn.addEventListener('click', function () {
+                SoundEngine.playSfx('click');
+                SoundEngine.stopTicking();
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+                timerState = 'IDLE';
+                gameScreen.classList.add('hidden');
+                entryScreen.classList.remove('hidden');
+                playerNameInput.focus();
+            });
+
+            // 초기 렌더링
+            renderRankings();
+        })();
+    </script>
+
+    <!-- 실시간 공유 데이터베이스(Firebase Firestore) 연동 모듈 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        (async function initCloudSync() {
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    window.appState?.setSyncStatus('현재 기기 로컬 저장 모드', false);
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                const rankingsCol = collection(db, 'artifacts', appId, 'public', 'data', 'stopwatch_rankings');
+                const badgesColPath = ['artifacts', appId, 'public', 'data', 'stopwatch_badges'];
+
+                onSnapshot(rankingsCol, (snapshot) => {
+                    const list = [];
+                    snapshot.forEach((docSnap) => {
+                        const d = docSnap.data();
+                        if (d && d.name && typeof d.bestRecord !== 'undefined') {
+                            list.push({
+                                name: String(d.name),
+                                bestRecord: Number(d.bestRecord),
+                                bestCount: Number(d.bestCount) || 1,
+                                firstAchievedAt: Number(d.firstAchievedAt) || 0
+                            });
+                        }
+                    });
+                    window.appState?.onRankingsUpdated(list);
+                    window.appState?.setSyncStatus('실시간 공유 랭킹 연결됨', true);
+                }, () => {
+                    window.appState?.setSyncStatus('오프라인 로컬 모드', false);
+                });
+
+                function sanitizeDocId(name) {
+                    return encodeURIComponent(String(name).trim()).replace(/%/g, '_');
+                }
+
+                window.appState.cloudSync = {
+                    saveRanking: async (entry) => {
+                        try {
+                            const ref = doc(db, 'artifacts', appId, 'public', 'data', 'stopwatch_rankings', sanitizeDocId(entry.name));
+                            await setDoc(ref, entry);
+                        } catch (e) {}
+                    },
+                    saveBadges: async (playerName, badgeData) => {
+                        try {
+                            const ref = doc(db, ...badgesColPath, sanitizeDocId(playerName));
+                            await setDoc(ref, {
+                                unlocked: badgeData.unlocked || [],
+                                nearCount: Number(badgeData.nearCount) || 0
+                            });
+                        } catch (e) {}
+                    },
+                    loadPlayerBadges: async (playerName) => {
+                        try {
+                            const ref = doc(db, ...badgesColPath, sanitizeDocId(playerName));
+                            const snap = await getDoc(ref);
+                            if (snap.exists()) {
+                                window.appState?.onBadgesUpdated(playerName, snap.data());
+                            }
+                        } catch (e) {}
+                    }
+                };
+            } catch (e) {
+                window.appState?.setSyncStatus('현재 기기 로컬 저장 모드', false);
+            }
+        })();
+    </script>
+</body>
+</html>
